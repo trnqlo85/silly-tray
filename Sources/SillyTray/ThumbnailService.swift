@@ -24,20 +24,30 @@ final class ThumbnailService {
             return cached
         }
 
+        let effectiveScale = max(scale, 1.0)
         let request = QLThumbnailGenerator.Request(
             fileAt: item.url,
             size: size,
-            scale: max(scale, 1.0),
+            scale: effectiveScale,
             representationTypes: .thumbnail
         )
         request.iconMode = false
 
-        let image: NSImage? = await withCheckedContinuation { continuation in
+        let cgImage: CGImage? = await withCheckedContinuation { continuation in
             QLThumbnailGenerator.shared.generateBestRepresentation(for: request) { representation, _ in
-                continuation.resume(returning: representation?.nsImage)
+                continuation.resume(returning: representation?.cgImage)
             }
         }
 
+        let image = cgImage.map {
+            NSImage(
+                cgImage: $0,
+                size: NSSize(
+                    width: CGFloat($0.width) / effectiveScale,
+                    height: CGFloat($0.height) / effectiveScale
+                )
+            )
+        }
         if let image {
             cache.setObject(image, forKey: key)
         }
