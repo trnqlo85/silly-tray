@@ -8,6 +8,10 @@
   A tiny, native macOS menu bar tray for your newest <strong>Downloads</strong> and <strong>Desktop</strong> files.
 </p>
 
+<p align="center">
+  <img src="assets/demo.gif" width="720" alt="Silly Tray demo showing menu bar open, tab switching, Quick Look preview, and drag and drop" />
+</p>
+
 ---
 
 ## What It Does
@@ -22,6 +26,33 @@ Stop opening Finder just to hunt down the PDF you downloaded or the screenshot y
 - **Multi-select like Finder**: Click a file, scroll, and `Shift+Click` to select a whole range (or `⌘+Click` individual files, or `⌘A` for all).
 - **Clean up fast**: Press `⌘Delete` (or `⇧Delete`) to send selected files straight to the Trash.
 - **Your view, your pace**: Use the gear button to pick **Compact (Latest 8)**, **Recent (Latest 20)**, or **All Files (Scrollable)**, plus **Launch at Login**.
+
+---
+
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center">
+      <img src="assets/screenshot-downloads-dark.png" alt="Downloads tab in Dark Mode" /><br />
+      <sub><strong>Downloads (Dark Mode)</strong></sub>
+    </td>
+    <td align="center">
+      <img src="assets/screenshot-quicklook.png" alt="Quick Look preview floating above the tray" /><br />
+      <sub><strong>Quick Look Preview (<code>Space</code>) Above the Tray</strong></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <img src="assets/screenshot-multiselect-light.png" alt="Light Mode with multi-select and context menu" /><br />
+      <sub><strong>Light Mode, Multi-Select &amp; Context Menu</strong></sub>
+    </td>
+    <td align="center">
+      <img src="assets/screenshot-settings.png" alt="Compact, Recent, and All display settings menu" /><br />
+      <sub><strong>Compact / Recent / All Display Settings</strong></sub>
+    </td>
+  </tr>
+</table>
 
 ---
 
