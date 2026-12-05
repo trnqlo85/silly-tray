@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key>
+    <string>com.trnqlo85.SillyTray</string>
+    <key>CFBundleName</key>
+    <string>Silly Tray</string>
+    <key>CFBundleDisplayName</key>
+    <string>Silly Tray</string>
+    <key>CFBundleExecutable</key>
+    <string>SillyTray</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
+    <key>CFBundlePackageType</key>
+    <string>APPL</string>
+    <key>CFBundleShortVersionString</key>
+    <string>1.0.0</string>
+    <key>CFBundleVersion</key>
+    <string>1</string>
+    <key>LSUIElement</key>
+    <true/>
+    <key>LSMinimumSystemVersion</key>
+    <string>13.0</string>
+    <key>NSHighResolutionCapable</key>
+    <true/>
+    <key>NSDesktopFolderUsageDescription</key>
+    <string>Silly Tray shows your recent Desktop files and screenshots in the menu bar.</string>
+    <key>NSDownloadsFolderUsageDescription</key>
+    <string>Silly Tray shows your recent Downloads in the menu bar.</string>
+</dict>
+</plist>

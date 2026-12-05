@@ -1,0 +1,86 @@
+<p align="center">
+  <img src="assets/icon.png" width="120" alt="Silly Tray app icon" />
+</p>
+
+<h1 align="center">Silly Tray</h1>
+
+<p align="center">
+  A tiny, native macOS menu bar tray for your newest <strong>Downloads</strong> and <strong>Desktop</strong> files.
+</p>
+
+---
+
+## What It Does
+
+Stop opening Finder just to hunt down the PDF you downloaded or the screenshot you snapped 10 seconds ago.
+
+**Silly Tray** sits quietly in your Mac's menu bar. Click the tray icon and your newest files—from **Downloads** or **Desktop** (including screenshots)—show up right away, sorted newest-first with real thumbnail previews.
+
+- **One-click folder switch**: Flip between **Downloads** and **Desktop** at the top of the tray.
+- **Instant Quick Look (`Space`)**: Click any file and press `Space` to preview it right on top of the tray—just like Finder. Use `↑` and `↓` to flip through files without closing the preview.
+- **Drag & drop anywhere**: Grab one or multiple files straight out of the tray and drop them into Slack, Mail, a browser upload box, or any Finder folder to move them.
+- **Multi-select like Finder**: Click a file, scroll, and `Shift+Click` to select a whole range (or `⌘+Click` individual files, or `⌘A` for all).
+- **Clean up fast**: Press `⌘Delete` (or `⇧Delete`) to send selected files straight to the Trash.
+- **Your view, your pace**: Use the gear button to pick **Compact (Latest 8)**, **Recent (Latest 20)**, or **All Files (Scrollable)**, plus **Launch at Login**.
+
+---
+
+## Install
+
+### Option 1: Homebrew (Recommended)
+
+```bash
+brew tap trnqlo85/silly-tray https://github.com/trnqlo85/silly-tray
+brew install --cask --no-quarantine trnqlo85/silly-tray/silly-tray
+```
+
+*(Why `--no-quarantine`? Silly Tray is open-source and ad-hoc signed rather than notarized with a paid Apple Developer ID.)*
+
+### Option 2: Download DMG
+
+1. Download **`SillyTray-1.0.0.dmg`** from the [Latest Release](https://github.com/trnqlo85/silly-tray/releases/latest).
+2. Open the DMG and drag **Silly Tray.app** into **Applications**.
+3. On first launch, macOS may ask for confirmation because the app isn't Apple-notarized—either **Right-click → Open** in Applications, or run:
+   ```bash
+   xattr -cr "/Applications/Silly Tray.app"
+   ```
+
+### Option 3: Build from Source
+
+Requires macOS 13 (Ventura) or newer and Swift 6 (`swift` CLI / Xcode Command Line Tools):
+
+```bash
+git clone https://github.com/trnqlo85/silly-tray.git
+cd silly-tray
+./scripts/build_app.sh
+open "build/Silly Tray.app"
+```
+
+Pass `--dmg` to also package `dist/SillyTray-1.0.0.dmg` and its `.sha256` checksum.
+
+---
+
+## Keyboard Shortcuts
+
+| Shortcut | Action |
+| :--- | :--- |
+| `Space` | Toggle Quick Look preview (stays above the tray) |
+| `↑` / `↓` | Move selection (works while Quick Look is open) |
+| `Shift+Click` / `⌘+Click` / `⌘A` | Select multiple files |
+| `↩` (or double-click) | Open selected file(s) |
+| `⌘Delete` / `⇧Delete` | Move selected file(s) to Trash |
+| `⌘C` | Copy selected file(s) |
+| `⌘1` / `⌘2` | Switch between Downloads and Desktop |
+| `Esc` | Close Quick Look (or close the tray) |
+
+---
+
+## Permissions
+
+On first open, macOS will ask for permission to read your **Downloads** and **Desktop** folders. Your files never leave your Mac—there is no network access, telemetry, or background indexing.
+
+---
+
+## License
+
+MIT © 2026 [trnqlo85](https://github.com/trnqlo85)
