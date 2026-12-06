@@ -200,18 +200,22 @@ public enum FileMetadataFormatter {
     public static func formatSubtitle(
         for item: FileItem,
         now: Date = Date(),
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        language: AppLanguage = .english
     ) -> String {
-        let dateText = formatDate(item.dateAdded, now: now, calendar: calendar)
-        if let sizeText = formatSize(for: item) {
+        let dateText = formatDate(item.dateAdded, now: now, calendar: calendar, language: language)
+        if let sizeText = formatSize(for: item, language: language) {
             return "\(dateText) · \(sizeText)"
         }
         return dateText
     }
 
-    public static func formatSize(for item: FileItem) -> String? {
+    public static func formatSize(
+        for item: FileItem,
+        language: AppLanguage = .english
+    ) -> String? {
         if item.isDirectory && !item.isPackage {
-            return "Folder"
+            return L10n(language: language).folder
         }
         guard let fileSize = item.fileSize else {
             return nil
@@ -222,28 +226,36 @@ public enum FileMetadataFormatter {
     public static func formatDate(
         _ date: Date,
         now: Date = Date(),
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        language: AppLanguage = .english
     ) -> String {
+        let l10n = L10n(language: language)
         if date == .distantPast {
-            return "Unknown date"
+            return l10n.unknownDate
         }
 
         let elapsed = now.timeIntervalSince(date)
         if elapsed >= 0 && elapsed < 60 {
-            return "Just now"
+            return l10n.justNow
         }
         if elapsed >= 60 && elapsed < 3600 {
             let minutes = Int(elapsed / 60)
-            return "\(minutes)m ago"
+            return l10n.minutesAgo(minutes)
         }
         if calendar.isDateInToday(date) && elapsed >= 0 {
             let hours = max(1, Int(elapsed / 3600))
-            return "\(hours)h ago"
+            return l10n.hoursAgo(hours)
         }
+        let locale = language.resolvedLocale
         if calendar.isDateInYesterday(date) {
-            return "Yesterday, \(date.formatted(date: .omitted, time: .shortened))"
+            let timeText = date.formatted(
+                Date.FormatStyle(date: .omitted, time: .shortened, locale: locale)
+            )
+            return l10n.yesterday(time: timeText)
         }
-        return date.formatted(date: .abbreviated, time: .omitted)
+        return date.formatted(
+            Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale)
+        )
     }
 }
 
@@ -252,6 +264,10 @@ public final class AppSettings {
     private enum Keys {
         static let displayMode = "displayMode"
         static let selectedTab = "selectedTab"
+        static let language = "appLanguage"
+        static let autoCheckForUpdates = "autoCheckForUpdates"
+        static let lastUpdateCheckDate = "lastUpdateCheckDate"
+        static let dismissedUpdateVersion = "dismissedUpdateVersion"
     }
 
     private let defaults: UserDefaults
@@ -285,6 +301,49 @@ public final class AppSettings {
         }
         set {
             defaults.set(newValue.rawValue, forKey: Keys.selectedTab)
+        }
+    }
+
+    public var language: AppLanguage {
+        get {
+            guard let raw = defaults.string(forKey: Keys.language),
+                  let lang = AppLanguage(rawValue: raw)
+            else {
+                return .system
+            }
+            return lang
+        }
+        set {
+            defaults.set(newValue.rawValue, forKey: Keys.language)
+        }
+    }
+
+    public var autoCheckForUpdates: Bool {
+        get {
+            defaults.object(forKey: Keys.autoCheckForUpdates) == nil
+                ? true
+                : defaults.bool(forKey: Keys.autoCheckForUpdates)
+        }
+        set {
+            defaults.set(newValue, forKey: Keys.autoCheckForUpdates)
+        }
+    }
+
+    public var lastUpdateCheckDate: Date? {
+        get {
+            defaults.object(forKey: Keys.lastUpdateCheckDate) as? Date
+        }
+        set {
+            defaults.set(newValue, forKey: Keys.lastUpdateCheckDate)
+        }
+    }
+
+    public var dismissedUpdateVersion: String? {
+        get {
+            defaults.string(forKey: Keys.dismissedUpdateVersion)
+        }
+        set {
+            defaults.set(newValue, forKey: Keys.dismissedUpdateVersion)
         }
     }
 }

@@ -5,7 +5,8 @@ import ServiceManagement
 
 @MainActor
 final class PopoverViewController: NSViewController {
-    private static let popoverWidth: CGFloat = 360
+    private static let popoverWidth: CGFloat = 384
+    private static let updateBannerHeight: CGFloat = 32
 
     private let settings: AppSettings
     private let thumbnailService = ThumbnailService()
@@ -13,6 +14,12 @@ final class PopoverViewController: NSViewController {
     private let brandBar = SteppedBrandBarView()
     private let segmentedControl = NSSegmentedControl()
     private let settingsButton = NSButton()
+    private let updateBannerView = NSView()
+    private let updateBannerLabel = NSTextField(labelWithString: "")
+    private let updateBannerActionButton = NSButton(title: "", target: nil, action: nil)
+    private let updateBannerDismissButton = NSButton()
+    private let updateBannerSeparator = NSBox()
+    private var updateBannerHeightConstraint: NSLayoutConstraint?
     private let scrollView = NSScrollView()
     private let tableView = FileTableView()
     private let emptyContainer = NSView()
@@ -20,18 +27,25 @@ final class PopoverViewController: NSViewController {
     private let emptyTitleLabel = NSTextField(labelWithString: "")
     private let emptySubtitleLabel = NSTextField(wrappingLabelWithString: "")
     private let emptyPrimaryButton = NSButton(title: "", target: nil, action: nil)
-    private let emptySecondaryButton = NSButton(title: "Retry", target: nil, action: nil)
+    private let emptySecondaryButton = NSButton(title: "", target: nil, action: nil)
     private let footerLabel = NSTextField(labelWithString: "")
-    private let openFolderButton = NSButton(title: "Open Folder", target: nil, action: nil)
+    private let openFolderButton = NSButton(title: "", target: nil, action: nil)
 
     private var items: [FileItem] = []
     private var totalCount: Int = 0
     private var isPermissionDenied: Bool = false
     private var errorMessage: String?
+    private var availableUpdate: GitHubRelease?
+
+    private var l10n: L10n {
+        L10n(language: settings.language)
+    }
 
     private(set) var isDragging: Bool = false
     var onRequestClosePopover: (() -> Void)?
     var onRequestQuit: (() -> Void)?
+    var onRequestCheckForUpdates: (() -> Void)?
+    var onRequestShowAvailableUpdate: ((GitHubRelease) -> Void)?
 
     init(settings: AppSettings) {
         self.settings = settings
@@ -90,7 +104,7 @@ final class PopoverViewController: NSViewController {
             items = []
             totalCount = 0
             isPermissionDenied = false
-            errorMessage = "Could not locate the \(tab.title) folder."
+            errorMessage = l10n.couldNotLocateFolder(l10n.tabTitle(tab))
         }
 
         tableView.reloadData()
@@ -121,6 +135,38 @@ final class PopoverViewController: NSViewController {
         }
     }
 
+    func setAvailableUpdate(_ release: GitHubRelease?) {
+        availableUpdate = release
+        if isViewLoaded {
+            updateBannerState()
+        }
+    }
+
+    func applyLocalizedStrings() {
+        let strings = l10n
+
+        for (index, tab) in FolderTab.allCases.enumerated() {
+            let title = strings.tabTitle(tab)
+            segmentedControl.setLabel(title, forSegment: index)
+            if let img = NSImage(systemSymbolName: tab.symbolName, accessibilityDescription: title) {
+                segmentedControl.setImage(img, forSegment: index)
+            }
+        }
+
+        settingsButton.image = NSImage(
+            systemSymbolName: "gearshape",
+            accessibilityDescription: strings.settingsTooltip
+        )
+        settingsButton.toolTip = strings.settingsTooltip
+        openFolderButton.title = strings.openFolderButton
+        emptySecondaryButton.title = strings.retry
+
+        updateBannerState()
+        updateEmptyState()
+        updateFooter()
+        tableView.reloadData()
+    }
+
     // MARK: - Layout
 
     private func setupLayout() {
@@ -133,11 +179,12 @@ final class PopoverViewController: NSViewController {
         segmentedControl.action = #selector(tabChanged(_:))
 
         for (index, tab) in FolderTab.allCases.enumerated() {
-            segmentedControl.setLabel(tab.title, forSegment: index)
-            if let img = NSImage(systemSymbolName: tab.symbolName, accessibilityDescription: tab.title) {
+            let title = l10n.tabTitle(tab)
+            segmentedControl.setLabel(title, forSegment: index)
+            if let img = NSImage(systemSymbolName: tab.symbolName, accessibilityDescription: title) {
                 segmentedControl.setImage(img, forSegment: index)
             }
-            segmentedControl.setWidth(120, forSegment: index)
+            segmentedControl.setWidth(138, forSegment: index)
         }
         segmentedControl.selectedSegment = settings.selectedTab == .downloads ? 0 : 1
 
@@ -146,10 +193,10 @@ final class PopoverViewController: NSViewController {
         settingsButton.isBordered = false
         settingsButton.image = NSImage(
             systemSymbolName: "gearshape",
-            accessibilityDescription: "Settings"
+            accessibilityDescription: l10n.settingsTooltip
         )
         settingsButton.imagePosition = .imageOnly
-        settingsButton.toolTip = "Display Settings"
+        settingsButton.toolTip = l10n.settingsTooltip
         settingsButton.target = self
         settingsButton.action = #selector(openSettingsMenu(_:))
 
@@ -160,6 +207,58 @@ final class PopoverViewController: NSViewController {
 
         let topSeparator = makeSeparator()
         let bottomSeparator = makeSeparator()
+
+        // Inline Update Banner
+        updateBannerView.translatesAutoresizingMaskIntoConstraints = false
+        updateBannerView.wantsLayer = true
+        updateBannerView.layer?.backgroundColor = NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            return isDark
+                ? NSColor(srgbRed: 0x7A / 255.0, green: 0xAC / 255.0, blue: 0xB2 / 255.0, alpha: 0.16)
+                : NSColor(srgbRed: 0x24 / 255.0, green: 0x70 / 255.0, blue: 0x9D / 255.0, alpha: 0.12)
+        }.cgColor
+        updateBannerView.isHidden = true
+
+        updateBannerLabel.translatesAutoresizingMaskIntoConstraints = false
+        updateBannerLabel.font = .systemFont(ofSize: 11, weight: .medium)
+        updateBannerLabel.textColor = .labelColor
+        updateBannerLabel.lineBreakMode = .byTruncatingTail
+        updateBannerLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+
+        updateBannerActionButton.translatesAutoresizingMaskIntoConstraints = false
+        updateBannerActionButton.bezelStyle = .inline
+        updateBannerActionButton.isBordered = false
+        updateBannerActionButton.font = .systemFont(ofSize: 11, weight: .semibold)
+        updateBannerActionButton.contentTintColor = NSColor(name: nil) { appearance in
+            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+            return isDark
+                ? NSColor(srgbRed: 0x7A / 255.0, green: 0xAC / 255.0, blue: 0xB2 / 255.0, alpha: 1)
+                : NSColor(srgbRed: 0x24 / 255.0, green: 0x70 / 255.0, blue: 0x9D / 255.0, alpha: 1)
+        }
+        updateBannerActionButton.setContentCompressionResistancePriority(.required, for: .horizontal)
+        updateBannerActionButton.target = self
+        updateBannerActionButton.action = #selector(openUpdateBanner(_:))
+
+        updateBannerDismissButton.translatesAutoresizingMaskIntoConstraints = false
+        updateBannerDismissButton.bezelStyle = .inline
+        updateBannerDismissButton.isBordered = false
+        updateBannerDismissButton.image = NSImage(
+            systemSymbolName: "xmark",
+            accessibilityDescription: l10n.updateBannerDismissTooltip
+        )
+        updateBannerDismissButton.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 10, weight: .semibold)
+        updateBannerDismissButton.contentTintColor = .secondaryLabelColor
+        updateBannerDismissButton.toolTip = l10n.updateBannerDismissTooltip
+        updateBannerDismissButton.target = self
+        updateBannerDismissButton.action = #selector(dismissUpdateBanner(_:))
+
+        updateBannerSeparator.translatesAutoresizingMaskIntoConstraints = false
+        updateBannerSeparator.boxType = .separator
+
+        updateBannerView.addSubview(updateBannerLabel)
+        updateBannerView.addSubview(updateBannerActionButton)
+        updateBannerView.addSubview(updateBannerDismissButton)
+        updateBannerView.addSubview(updateBannerSeparator)
 
         // Table View
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("FileColumn"))
@@ -269,6 +368,7 @@ final class PopoverViewController: NSViewController {
         openFolderButton.bezelStyle = .inline
         openFolderButton.isBordered = false
         openFolderButton.font = .systemFont(ofSize: 11, weight: .medium)
+        openFolderButton.setContentCompressionResistancePriority(.required, for: .horizontal)
         openFolderButton.contentTintColor = NSColor(name: nil) { appearance in
             let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
             return isDark
@@ -288,10 +388,14 @@ final class PopoverViewController: NSViewController {
         view.addSubview(brandBar)
         view.addSubview(topBar)
         view.addSubview(topSeparator)
+        view.addSubview(updateBannerView)
         view.addSubview(scrollView)
         view.addSubview(emptyContainer)
         view.addSubview(bottomSeparator)
         view.addSubview(footerBar)
+
+        let bannerHeight = updateBannerView.heightAnchor.constraint(equalToConstant: 0)
+        updateBannerHeightConstraint = bannerHeight
 
         NSLayoutConstraint.activate([
             brandBar.topAnchor.constraint(equalTo: view.topAnchor),
@@ -316,12 +420,33 @@ final class PopoverViewController: NSViewController {
             topSeparator.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             topSeparator.trailingAnchor.constraint(equalTo: view.trailingAnchor),
 
-            scrollView.topAnchor.constraint(equalTo: topSeparator.bottomAnchor),
+            updateBannerView.topAnchor.constraint(equalTo: topSeparator.bottomAnchor),
+            updateBannerView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            updateBannerView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            bannerHeight,
+
+            updateBannerLabel.leadingAnchor.constraint(equalTo: updateBannerView.leadingAnchor, constant: 12),
+            updateBannerLabel.centerYAnchor.constraint(equalTo: updateBannerView.centerYAnchor),
+            updateBannerLabel.trailingAnchor.constraint(lessThanOrEqualTo: updateBannerActionButton.leadingAnchor, constant: -8),
+
+            updateBannerActionButton.trailingAnchor.constraint(equalTo: updateBannerDismissButton.leadingAnchor, constant: -6),
+            updateBannerActionButton.centerYAnchor.constraint(equalTo: updateBannerView.centerYAnchor),
+
+            updateBannerDismissButton.trailingAnchor.constraint(equalTo: updateBannerView.trailingAnchor, constant: -10),
+            updateBannerDismissButton.centerYAnchor.constraint(equalTo: updateBannerView.centerYAnchor),
+            updateBannerDismissButton.widthAnchor.constraint(equalToConstant: 18),
+            updateBannerDismissButton.heightAnchor.constraint(equalToConstant: 18),
+
+            updateBannerSeparator.leadingAnchor.constraint(equalTo: updateBannerView.leadingAnchor),
+            updateBannerSeparator.trailingAnchor.constraint(equalTo: updateBannerView.trailingAnchor),
+            updateBannerSeparator.bottomAnchor.constraint(equalTo: updateBannerView.bottomAnchor),
+
+            scrollView.topAnchor.constraint(equalTo: updateBannerView.bottomAnchor),
             scrollView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             scrollView.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             scrollView.bottomAnchor.constraint(equalTo: bottomSeparator.topAnchor),
 
-            emptyContainer.topAnchor.constraint(equalTo: topSeparator.bottomAnchor),
+            emptyContainer.topAnchor.constraint(equalTo: updateBannerView.bottomAnchor),
             emptyContainer.leadingAnchor.constraint(equalTo: view.leadingAnchor),
             emptyContainer.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             emptyContainer.bottomAnchor.constraint(equalTo: bottomSeparator.topAnchor),
@@ -347,6 +472,28 @@ final class PopoverViewController: NSViewController {
             openFolderButton.trailingAnchor.constraint(equalTo: footerBar.trailingAnchor),
             openFolderButton.centerYAnchor.constraint(equalTo: footerBar.centerYAnchor)
         ])
+
+        applyLocalizedStrings()
+    }
+
+    private func updateBannerState() {
+        let strings = l10n
+        if let release = availableUpdate,
+           settings.dismissedUpdateVersion != release.version.description
+        {
+            updateBannerLabel.stringValue = strings.updateBannerTitle(release.version.description)
+            updateBannerActionButton.title = strings.updateBannerAction
+            updateBannerDismissButton.toolTip = strings.updateBannerDismissTooltip
+            updateBannerDismissButton.image = NSImage(
+                systemSymbolName: "xmark",
+                accessibilityDescription: strings.updateBannerDismissTooltip
+            )
+            updateBannerView.isHidden = false
+            updateBannerHeightConstraint?.constant = Self.updateBannerHeight
+        } else {
+            updateBannerView.isHidden = true
+            updateBannerHeightConstraint?.constant = 0
+        }
     }
 
     private func makeSeparator() -> NSBox {
@@ -364,17 +511,19 @@ final class PopoverViewController: NSViewController {
     }
 
     private func updateEmptyState() {
+        let strings = l10n
         if isPermissionDenied {
             scrollView.isHidden = true
             emptyContainer.isHidden = false
             emptyIconView.image = NSImage(
                 systemSymbolName: "lock.shield",
-                accessibilityDescription: "Permission Required"
+                accessibilityDescription: strings.permissionRequiredAccessibility
             )
-            emptyTitleLabel.stringValue = "Folder Access Needed"
-            emptySubtitleLabel.stringValue =
-                "Allow Silly Tray to access your \(settings.selectedTab.title) folder in System Settings."
-            emptyPrimaryButton.title = "Open Privacy Settings"
+            emptyTitleLabel.stringValue = strings.folderAccessNeededTitle
+            emptySubtitleLabel.stringValue = strings.folderAccessNeededSubtitle(
+                strings.tabTitle(settings.selectedTab)
+            )
+            emptyPrimaryButton.title = strings.openPrivacySettings
             emptyPrimaryButton.isHidden = false
             emptySecondaryButton.isHidden = false
             return
@@ -385,9 +534,9 @@ final class PopoverViewController: NSViewController {
             emptyContainer.isHidden = false
             emptyIconView.image = NSImage(
                 systemSymbolName: "exclamationmark.triangle",
-                accessibilityDescription: "Error"
+                accessibilityDescription: strings.errorAccessibility
             )
-            emptyTitleLabel.stringValue = "Could Not Read Folder"
+            emptyTitleLabel.stringValue = strings.couldNotReadFolderTitle
             emptySubtitleLabel.stringValue = errorMessage
             emptyPrimaryButton.isHidden = true
             emptySecondaryButton.isHidden = false
@@ -399,11 +548,13 @@ final class PopoverViewController: NSViewController {
             emptyContainer.isHidden = false
             emptyIconView.image = NSImage(
                 systemSymbolName: "tray",
-                accessibilityDescription: "Empty"
+                accessibilityDescription: strings.emptyAccessibility
             )
             let tab = settings.selectedTab
-            emptyTitleLabel.stringValue = tab == .downloads ? "No files in Downloads" : "No files on Desktop"
-            emptySubtitleLabel.stringValue = "New downloads or screenshots will appear here automatically."
+            emptyTitleLabel.stringValue = tab == .downloads
+                ? strings.noFilesInDownloads
+                : strings.noFilesOnDesktop
+            emptySubtitleLabel.stringValue = strings.emptySubtitle
             emptyPrimaryButton.isHidden = true
             emptySecondaryButton.isHidden = true
             return
@@ -414,24 +565,24 @@ final class PopoverViewController: NSViewController {
     }
 
     private func updateFooter() {
+        let strings = l10n
         if isPermissionDenied {
-            footerLabel.stringValue = "Permission required"
+            footerLabel.stringValue = strings.permissionRequiredFooter
             return
         }
         if items.isEmpty {
-            footerLabel.stringValue = "0 items"
+            footerLabel.stringValue = strings.zeroItemsFooter
             return
         }
         let selectedCount = tableView.selectedRowIndexes.count
         if selectedCount > 1 {
-            footerLabel.stringValue = "\(selectedCount) selected · ⌘⌫ to trash"
+            footerLabel.stringValue = strings.selectedFooter(selectedCount)
             return
         }
         if totalCount > items.count {
-            footerLabel.stringValue = "Showing \(items.count) of \(totalCount) · Space to preview"
+            footerLabel.stringValue = strings.showingOfTotalFooter(shown: items.count, total: totalCount)
         } else {
-            let noun = items.count == 1 ? "item" : "items"
-            footerLabel.stringValue = "\(items.count) \(noun) · Space to preview"
+            footerLabel.stringValue = strings.itemCountFooter(items.count)
         }
     }
 
@@ -451,15 +602,16 @@ final class PopoverViewController: NSViewController {
     }
 
     @objc private func openSettingsMenu(_ sender: NSButton) {
+        let strings = l10n
         let menu = NSMenu()
 
-        let header = NSMenuItem(title: "Items to Show", action: nil, keyEquivalent: "")
+        let header = NSMenuItem(title: strings.itemsToShow, action: nil, keyEquivalent: "")
         header.isEnabled = false
         menu.addItem(header)
 
         for mode in DisplayMode.allCases {
             let item = NSMenuItem(
-                title: mode.title,
+                title: strings.displayModeTitle(mode),
                 action: #selector(selectDisplayMode(_:)),
                 keyEquivalent: ""
             )
@@ -471,8 +623,36 @@ final class PopoverViewController: NSViewController {
 
         menu.addItem(.separator())
 
+        let languageItem = NSMenuItem(title: strings.languageMenuTitle, action: nil, keyEquivalent: "")
+        let languageSubmenu = NSMenu()
+
+        let systemLangItem = NSMenuItem(
+            title: strings.systemDefaultLanguage,
+            action: #selector(selectLanguage(_:)),
+            keyEquivalent: ""
+        )
+        systemLangItem.target = self
+        systemLangItem.representedObject = AppLanguage.system.rawValue
+        systemLangItem.state = settings.language == .system ? .on : .off
+        languageSubmenu.addItem(systemLangItem)
+        languageSubmenu.addItem(.separator())
+
+        for lang in AppLanguage.supportedLanguages {
+            let item = NSMenuItem(
+                title: lang.nativeName,
+                action: #selector(selectLanguage(_:)),
+                keyEquivalent: ""
+            )
+            item.target = self
+            item.representedObject = lang.rawValue
+            item.state = settings.language == lang ? .on : .off
+            languageSubmenu.addItem(item)
+        }
+        languageItem.submenu = languageSubmenu
+        menu.addItem(languageItem)
+
         let openFinderItem = NSMenuItem(
-            title: "Open \(settings.selectedTab.title) in Finder",
+            title: strings.openFolderInFinder(strings.tabTitle(settings.selectedTab)),
             action: #selector(openActiveFolderInFinder(_:)),
             keyEquivalent: ""
         )
@@ -480,7 +660,7 @@ final class PopoverViewController: NSViewController {
         menu.addItem(openFinderItem)
 
         let launchItem = NSMenuItem(
-            title: "Launch at Login",
+            title: strings.launchAtLogin,
             action: #selector(toggleLaunchAtLogin(_:)),
             keyEquivalent: ""
         )
@@ -494,8 +674,37 @@ final class PopoverViewController: NSViewController {
 
         menu.addItem(.separator())
 
+        if let release = availableUpdate {
+            let updateItem = NSMenuItem(
+                title: strings.updateAvailableMenuItem(release.version.description),
+                action: #selector(showAvailableUpdate(_:)),
+                keyEquivalent: ""
+            )
+            updateItem.target = self
+            menu.addItem(updateItem)
+        } else {
+            let checkUpdatesItem = NSMenuItem(
+                title: strings.checkForUpdates,
+                action: #selector(checkForUpdates(_:)),
+                keyEquivalent: ""
+            )
+            checkUpdatesItem.target = self
+            menu.addItem(checkUpdatesItem)
+        }
+
+        let autoUpdateItem = NSMenuItem(
+            title: strings.checkUpdatesAutomatically,
+            action: #selector(toggleAutoCheckForUpdates(_:)),
+            keyEquivalent: ""
+        )
+        autoUpdateItem.target = self
+        autoUpdateItem.state = settings.autoCheckForUpdates ? .on : .off
+        menu.addItem(autoUpdateItem)
+
+        menu.addItem(.separator())
+
         let quitItem = NSMenuItem(
-            title: "Quit Silly Tray",
+            title: strings.quitApp,
             action: #selector(quitApp(_:)),
             keyEquivalent: "q"
         )
@@ -514,6 +723,41 @@ final class PopoverViewController: NSViewController {
         settings.displayMode = mode
         updatePreferredSize()
         refresh(keepSelection: true)
+    }
+
+    @objc private func selectLanguage(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let language = AppLanguage(rawValue: raw)
+        else { return }
+
+        settings.language = language
+        applyLocalizedStrings()
+    }
+
+    @objc private func checkForUpdates(_ sender: NSMenuItem) {
+        onRequestCheckForUpdates?()
+    }
+
+    @objc private func showAvailableUpdate(_ sender: NSMenuItem) {
+        guard let release = availableUpdate else { return }
+        onRequestShowAvailableUpdate?(release)
+    }
+
+    @objc private func toggleAutoCheckForUpdates(_ sender: NSMenuItem) {
+        settings.autoCheckForUpdates.toggle()
+    }
+
+    @objc private func openUpdateBanner(_ sender: Any?) {
+        guard let release = availableUpdate else { return }
+        NSWorkspace.shared.open(release.releaseURL)
+        onRequestClosePopover?()
+    }
+
+    @objc private func dismissUpdateBanner(_ sender: Any?) {
+        if let version = availableUpdate?.version.description {
+            settings.dismissedUpdateVersion = version
+        }
+        updateBannerState()
     }
 
     @objc private func toggleLaunchAtLogin(_ sender: NSMenuItem) {
@@ -623,11 +867,12 @@ final class PopoverViewController: NSViewController {
     private func buildContextMenu(for row: Int) -> NSMenu? {
         guard row >= 0, row < items.count else { return nil }
         let count = selectedItems().count
+        let strings = l10n
 
         let menu = NSMenu()
 
         let quickLookItem = NSMenuItem(
-            title: count > 1 ? "Quick Look (\(count) items)" : "Quick Look",
+            title: strings.quickLook(count: count),
             action: #selector(contextQuickLook(_:)),
             keyEquivalent: " "
         )
@@ -636,7 +881,7 @@ final class PopoverViewController: NSViewController {
         menu.addItem(quickLookItem)
 
         let openItem = NSMenuItem(
-            title: count > 1 ? "Open (\(count) items)" : "Open",
+            title: strings.openItem(count: count),
             action: #selector(contextOpen(_:)),
             keyEquivalent: "\r"
         )
@@ -645,7 +890,7 @@ final class PopoverViewController: NSViewController {
         menu.addItem(openItem)
 
         let revealItem = NSMenuItem(
-            title: "Reveal in Finder",
+            title: strings.revealInFinder,
             action: #selector(contextRevealInFinder(_:)),
             keyEquivalent: ""
         )
@@ -653,7 +898,7 @@ final class PopoverViewController: NSViewController {
         menu.addItem(revealItem)
 
         let copyItem = NSMenuItem(
-            title: count > 1 ? "Copy \(count) Files" : "Copy File",
+            title: strings.copyFile(count: count),
             action: #selector(contextCopy(_:)),
             keyEquivalent: "c"
         )
@@ -663,7 +908,7 @@ final class PopoverViewController: NSViewController {
         menu.addItem(.separator())
 
         let trashItem = NSMenuItem(
-            title: count > 1 ? "Move \(count) Items to Trash" : "Move to Trash",
+            title: strings.moveToTrash(count: count),
             action: #selector(contextMoveToTrash(_:)),
             keyEquivalent: "\u{08}"
         )
@@ -817,7 +1062,7 @@ extension PopoverViewController: NSTableViewDataSource, NSTableViewDelegate {
         }
 
         let placeholder = thumbnailService.placeholderIcon(for: item.url)
-        cell.configure(with: item, placeholderIcon: placeholder)
+        cell.configure(with: item, placeholderIcon: placeholder, language: settings.language)
 
         if let cached = thumbnailService.cachedThumbnail(for: item) {
             cell.setIcon(cached, isThumbnail: true)

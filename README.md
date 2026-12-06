@@ -26,6 +26,8 @@ Stop opening Finder just to hunt down the PDF you downloaded or the screenshot y
 - **Multi-select like Finder**: Click a file, scroll, and `Shift+Click` to select a whole range (or `⌘+Click` individual files, or `⌘A` for all).
 - **Clean up fast**: Press `⌘Delete` (or `⇧Delete`) to send selected files straight to the Trash.
 - **Your view, your pace**: Use the gear button to pick **Compact (Latest 8)**, **Recent (Latest 20)**, or **All Files (Scrollable)**, plus **Launch at Login**.
+- **9 languages**: Automatically matches your macOS system language (`English`, `Español`, `Deutsch`, `Français`, `Português`, `Italiano`, `日本語`, `简体中文`, `한국어`), or switch live anytime from the gear menu.
+- **Built-in GitHub update check**: Quietly checks for new GitHub releases once a day (and on demand via **Check for Updates…**) so you never miss a release.
 
 ---
 
@@ -69,12 +71,34 @@ brew install --cask --no-quarantine trnqlo85/silly-tray/silly-tray
 
 ### Option 2: Download DMG
 
-1. Download **`SillyTray-1.0.0.dmg`** from the [Latest Release](https://github.com/trnqlo85/silly-tray/releases/latest).
+1. Download **`SillyTray-1.1.0.dmg`** from the [Latest Release](https://github.com/trnqlo85/silly-tray/releases/latest).
 2. Open the DMG and drag **Silly Tray.app** into **Applications**.
-3. On first launch, macOS may ask for confirmation because the app isn't Apple-notarized—either **Right-click → Open** in Applications, or run:
+3. Unblock on first launch using the guide below.
+
+#### First Launch: Unblocking on macOS Sequoia+
+
+Because Silly Tray is open-source and ad-hoc signed rather than notarized with a paid Apple Developer ID, macOS will show **"Apple could not verify 'Silly Tray' is free of malware"** the first time you open a DMG download (note: **Homebrew `--no-quarantine`** skips this dialog entirely).
+
+<p align="center">
+  <img src="assets/gatekeeper-not-opened.jpg" width="280" alt="macOS Gatekeeper dialog showing Silly Tray Not Opened with Done button" />
+</p>
+
+1. Click **Done** *(not Move to Trash)*.
+2. Open **System Settings → Privacy & Security** — or run this one-liner in **Terminal** to jump straight to that screen:
    ```bash
-   xattr -cr "/Applications/Silly Tray.app"
+   open "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"
    ```
+3. Scroll down to **Security**, click **Open Anyway**, and confirm with Touch ID or your Mac password.
+
+<p align="center">
+  <img src="assets/gatekeeper-open-anyway.png" width="460" alt="System Settings Privacy and Security pane showing Open Anyway button for Silly Tray" />
+</p>
+
+**Or skip System Settings altogether** by clearing the macOS quarantine attribute in Terminal:
+
+```bash
+xattr -cr "/Applications/Silly Tray.app"
+```
 
 ### Option 3: Build from Source
 
@@ -87,7 +111,7 @@ cd silly-tray
 open "build/Silly Tray.app"
 ```
 
-Pass `--dmg` to also package `dist/SillyTray-1.0.0.dmg` and its `.sha256` checksum.
+Pass `--dmg` to also package `dist/SillyTray-1.1.0.dmg` and its `.sha256` checksum.
 
 ---
 
@@ -106,9 +130,9 @@ Pass `--dmg` to also package `dist/SillyTray-1.0.0.dmg` and its `.sha256` checks
 
 ---
 
-## Permissions
+## Permissions & Privacy
 
-On first open, macOS will ask for permission to read your **Downloads** and **Desktop** folders. Your files never leave your Mac—there is no network access, telemetry, or background indexing.
+On first open, macOS will ask for permission to read your **Downloads** and **Desktop** folders. Your files never leave your Mac—there is zero telemetry, analytics, or background indexing. The only optional network request checks the public GitHub Releases API (`api.github.com`) once a day to let you know when a newer version is available, and you can toggle **Check for Updates Automatically** off anytime from the gear menu.
 
 ---
 

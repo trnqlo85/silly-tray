@@ -62,11 +62,11 @@ final class FileRowView: NSTableCellView {
         ])
     }
 
-    func configure(with item: FileItem, placeholderIcon: NSImage) {
+    func configure(with item: FileItem, placeholderIcon: NSImage, language: AppLanguage) {
         representedURL = item.url
         titleLabel.stringValue = item.name
         titleLabel.toolTip = item.url.path
-        subtitleLabel.stringValue = FileMetadataFormatter.formatSubtitle(for: item)
+        subtitleLabel.stringValue = FileMetadataFormatter.formatSubtitle(for: item, language: language)
         setIcon(placeholderIcon, isThumbnail: false)
     }
 
