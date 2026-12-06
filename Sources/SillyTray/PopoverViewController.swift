@@ -5,14 +5,16 @@ import ServiceManagement
 
 @MainActor
 final class PopoverViewController: NSViewController {
-    private static let popoverWidth: CGFloat = 384
+    private static let popoverWidth: CGFloat = 412
     private static let updateBannerHeight: CGFloat = 32
 
     private let settings: AppSettings
     private let thumbnailService = ThumbnailService()
 
     private let brandBar = SteppedBrandBarView()
+    private let pinButton = NSButton()
     private let segmentedControl = NSSegmentedControl()
+    private let windowModeButton = NSButton()
     private let settingsButton = NSButton()
     private let updateBannerView = NSView()
     private let updateBannerLabel = NSTextField(labelWithString: "")
@@ -20,7 +22,7 @@ final class PopoverViewController: NSViewController {
     private let updateBannerDismissButton = NSButton()
     private let updateBannerSeparator = NSBox()
     private var updateBannerHeightConstraint: NSLayoutConstraint?
-    private let scrollView = NSScrollView()
+    private let scrollView = NonDraggableScrollView()
     private let tableView = FileTableView()
     private let emptyContainer = NSView()
     private let emptyIconView = NSImageView()
@@ -36,13 +38,23 @@ final class PopoverViewController: NSViewController {
     private var isPermissionDenied: Bool = false
     private var errorMessage: String?
     private var availableUpdate: GitHubRelease?
+    private var isFloatingPresentation = false
 
     private var l10n: L10n {
         L10n(language: settings.language)
     }
 
     private(set) var isDragging: Bool = false
-    var onRequestClosePopover: (() -> Void)?
+    var onRequestCloseTray: ((_ force: Bool) -> Void)?
+    var onRequestPopOut: (() -> Void)?
+    var onRequestDockToMenuBar: (() -> Void)?
+    var onWindowModeChanged: ((WindowMode) -> Void)?
+    var onFloatingPinnedChanged: ((Bool) -> Void)?
+    var onPreferredSizeChanged: ((NSSize) -> Void)?
+    var onShortcutSettingsChanged: (() -> Void)?
+    var onRequestCustomizeShortcut: (() -> Void)?
+    var onMenuBarIconStyleChanged: (() -> Void)?
+    var onLanguageChanged: (() -> Void)?
     var onRequestQuit: (() -> Void)?
     var onRequestCheckForUpdates: (() -> Void)?
     var onRequestShowAvailableUpdate: ((GitHubRelease) -> Void)?
@@ -142,6 +154,39 @@ final class PopoverViewController: NSViewController {
         }
     }
 
+    func setPresentationState(isFloating: Bool, isPinned: Bool) {
+        isFloatingPresentation = isFloating
+        pinButton.isHidden = !isFloating
+        updateHeaderButtons(isPinned: isPinned)
+    }
+
+    private func updateHeaderButtons(isPinned: Bool? = nil) {
+        let strings = l10n
+        let pinned = isPinned ?? settings.isFloatingPinned
+
+        let pinSymbol = pinned ? "pin.fill" : "pin"
+        let pinTooltip = pinned ? strings.unpinWindowTooltip : strings.pinWindowTooltip
+        pinButton.image = NSImage(systemSymbolName: pinSymbol, accessibilityDescription: pinTooltip)
+        pinButton.toolTip = pinTooltip
+        pinButton.contentTintColor = pinned
+            ? NSColor(name: nil) { appearance in
+                let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+                return isDark
+                    ? NSColor(srgbRed: 0x7A / 255.0, green: 0xAC / 255.0, blue: 0xB2 / 255.0, alpha: 1)
+                    : NSColor(srgbRed: 0x24 / 255.0, green: 0x70 / 255.0, blue: 0x9D / 255.0, alpha: 1)
+            }
+            : .secondaryLabelColor
+
+        let modeSymbol = isFloatingPresentation
+            ? "menubar.arrow.up.rectangle"
+            : "menubar.arrow.down.rectangle"
+        let modeTooltip = isFloatingPresentation
+            ? strings.dockToMenuBarTooltip
+            : strings.popOutTooltip
+        windowModeButton.image = NSImage(systemSymbolName: modeSymbol, accessibilityDescription: modeTooltip)
+        windowModeButton.toolTip = modeTooltip
+    }
+
     func applyLocalizedStrings() {
         let strings = l10n
 
@@ -158,6 +203,7 @@ final class PopoverViewController: NSViewController {
             accessibilityDescription: strings.settingsTooltip
         )
         settingsButton.toolTip = strings.settingsTooltip
+        updateHeaderButtons()
         openFolderButton.title = strings.openFolderButton
         emptySecondaryButton.title = strings.retry
 
@@ -184,9 +230,25 @@ final class PopoverViewController: NSViewController {
             if let img = NSImage(systemSymbolName: tab.symbolName, accessibilityDescription: title) {
                 segmentedControl.setImage(img, forSegment: index)
             }
-            segmentedControl.setWidth(138, forSegment: index)
+            segmentedControl.setWidth(132, forSegment: index)
         }
         segmentedControl.selectedSegment = settings.selectedTab == .downloads ? 0 : 1
+
+        pinButton.translatesAutoresizingMaskIntoConstraints = false
+        pinButton.bezelStyle = .texturedRounded
+        pinButton.isBordered = false
+        pinButton.imagePosition = .imageOnly
+        pinButton.isHidden = !isFloatingPresentation
+        pinButton.target = self
+        pinButton.action = #selector(togglePinButton(_:))
+
+        windowModeButton.translatesAutoresizingMaskIntoConstraints = false
+        windowModeButton.bezelStyle = .texturedRounded
+        windowModeButton.isBordered = false
+        windowModeButton.imagePosition = .imageOnly
+        windowModeButton.contentTintColor = .secondaryLabelColor
+        windowModeButton.target = self
+        windowModeButton.action = #selector(toggleWindowModeButton(_:))
 
         settingsButton.translatesAutoresizingMaskIntoConstraints = false
         settingsButton.bezelStyle = .texturedRounded
@@ -202,7 +264,9 @@ final class PopoverViewController: NSViewController {
 
         let topBar = NSView()
         topBar.translatesAutoresizingMaskIntoConstraints = false
+        topBar.addSubview(pinButton)
         topBar.addSubview(segmentedControl)
+        topBar.addSubview(windowModeButton)
         topBar.addSubview(settingsButton)
 
         let topSeparator = makeSeparator()
@@ -408,8 +472,18 @@ final class PopoverViewController: NSViewController {
             topBar.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -12),
             topBar.heightAnchor.constraint(equalToConstant: 28),
 
+            pinButton.leadingAnchor.constraint(equalTo: topBar.leadingAnchor),
+            pinButton.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
+            pinButton.widthAnchor.constraint(equalToConstant: 26),
+            pinButton.heightAnchor.constraint(equalToConstant: 26),
+
             segmentedControl.centerXAnchor.constraint(equalTo: topBar.centerXAnchor),
             segmentedControl.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
+
+            windowModeButton.trailingAnchor.constraint(equalTo: settingsButton.leadingAnchor, constant: -4),
+            windowModeButton.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
+            windowModeButton.widthAnchor.constraint(equalToConstant: 26),
+            windowModeButton.heightAnchor.constraint(equalToConstant: 26),
 
             settingsButton.trailingAnchor.constraint(equalTo: topBar.trailingAnchor),
             settingsButton.centerYAnchor.constraint(equalTo: topBar.centerYAnchor),
@@ -623,6 +697,109 @@ final class PopoverViewController: NSViewController {
 
         menu.addItem(.separator())
 
+        let windowStyleItem = NSMenuItem(title: strings.windowStyleMenuTitle, action: nil, keyEquivalent: "")
+        let windowStyleSubmenu = NSMenu()
+
+        let popoverModeItem = NSMenuItem(
+            title: strings.windowStylePopover,
+            action: #selector(selectWindowMode(_:)),
+            keyEquivalent: ""
+        )
+        popoverModeItem.target = self
+        popoverModeItem.representedObject = WindowMode.popover.rawValue
+        popoverModeItem.state = settings.windowMode == .popover ? .on : .off
+        windowStyleSubmenu.addItem(popoverModeItem)
+
+        let floatingModeItem = NSMenuItem(
+            title: strings.windowStyleFloating,
+            action: #selector(selectWindowMode(_:)),
+            keyEquivalent: ""
+        )
+        floatingModeItem.target = self
+        floatingModeItem.representedObject = WindowMode.floating.rawValue
+        floatingModeItem.state = settings.windowMode == .floating ? .on : .off
+        windowStyleSubmenu.addItem(floatingModeItem)
+
+        windowStyleSubmenu.addItem(.separator())
+
+        let pinFloatingItem = NSMenuItem(
+            title: strings.pinFloatingWindow,
+            action: #selector(togglePinFloatingWindow(_:)),
+            keyEquivalent: ""
+        )
+        pinFloatingItem.target = self
+        pinFloatingItem.state = settings.isFloatingPinned ? .on : .off
+        windowStyleSubmenu.addItem(pinFloatingItem)
+
+        windowStyleItem.submenu = windowStyleSubmenu
+        menu.addItem(windowStyleItem)
+
+        let shortcutItem = NSMenuItem(title: strings.keyboardShortcutMenuTitle, action: nil, keyEquivalent: "")
+        let shortcutSubmenu = NSMenu()
+
+        let enableShortcutItem = NSMenuItem(
+            title: strings.enableGlobalShortcut,
+            action: #selector(toggleGlobalShortcutEnabled(_:)),
+            keyEquivalent: ""
+        )
+        enableShortcutItem.target = self
+        enableShortcutItem.state = settings.isGlobalShortcutEnabled ? .on : .off
+        shortcutSubmenu.addItem(enableShortcutItem)
+        shortcutSubmenu.addItem(.separator())
+
+        let currentShortcut = settings.globalShortcut
+        for (index, preset) in GlobalShortcut.presets.enumerated() {
+            let item = NSMenuItem(
+                title: strings.shortcutPresetTitle(preset.displayString, isDefault: preset == .defaultShortcut),
+                action: #selector(selectShortcutPreset(_:)),
+                keyEquivalent: ""
+            )
+            item.target = self
+            item.tag = index
+            item.isEnabled = settings.isGlobalShortcutEnabled
+            item.state = currentShortcut == preset ? .on : .off
+            shortcutSubmenu.addItem(item)
+        }
+
+        shortcutSubmenu.addItem(.separator())
+
+        let isCustomShortcut = !GlobalShortcut.presets.contains(currentShortcut)
+        let customizeTitle = isCustomShortcut
+            ? "\(strings.customizeShortcutMenuItem) (\(currentShortcut.displayString))"
+            : strings.customizeShortcutMenuItem
+        let customizeItem = NSMenuItem(
+            title: customizeTitle,
+            action: #selector(customizeGlobalShortcut(_:)),
+            keyEquivalent: ""
+        )
+        customizeItem.target = self
+        customizeItem.isEnabled = settings.isGlobalShortcutEnabled
+        customizeItem.state = isCustomShortcut ? .on : .off
+        shortcutSubmenu.addItem(customizeItem)
+
+        let resetShortcutItem = NSMenuItem(
+            title: strings.resetShortcutToDefault,
+            action: #selector(resetGlobalShortcut(_:)),
+            keyEquivalent: ""
+        )
+        resetShortcutItem.target = self
+        resetShortcutItem.isEnabled = currentShortcut != .defaultShortcut
+        shortcutSubmenu.addItem(resetShortcutItem)
+
+        shortcutItem.submenu = shortcutSubmenu
+        menu.addItem(shortcutItem)
+
+        let coloredIconItem = NSMenuItem(
+            title: strings.coloredMenuBarIcon,
+            action: #selector(toggleColoredMenuBarIcon(_:)),
+            keyEquivalent: ""
+        )
+        coloredIconItem.target = self
+        coloredIconItem.state = settings.useColoredMenuBarIcon ? .on : .off
+        menu.addItem(coloredIconItem)
+
+        menu.addItem(.separator())
+
         let languageItem = NSMenuItem(title: strings.languageMenuTitle, action: nil, keyEquivalent: "")
         let languageSubmenu = NSMenu()
 
@@ -715,6 +892,62 @@ final class PopoverViewController: NSViewController {
         menu.popUp(positioning: nil, at: origin, in: sender)
     }
 
+    @objc private func togglePinButton(_ sender: Any?) {
+        let next = !settings.isFloatingPinned
+        settings.isFloatingPinned = next
+        updateHeaderButtons(isPinned: next)
+        onFloatingPinnedChanged?(next)
+    }
+
+    @objc private func toggleWindowModeButton(_ sender: Any?) {
+        if isFloatingPresentation {
+            onRequestDockToMenuBar?()
+        } else {
+            onRequestPopOut?()
+        }
+    }
+
+    @objc private func selectWindowMode(_ sender: NSMenuItem) {
+        guard let raw = sender.representedObject as? String,
+              let mode = WindowMode(rawValue: raw)
+        else { return }
+
+        settings.windowMode = mode
+        onWindowModeChanged?(mode)
+    }
+
+    @objc private func togglePinFloatingWindow(_ sender: NSMenuItem) {
+        let next = !settings.isFloatingPinned
+        settings.isFloatingPinned = next
+        updateHeaderButtons(isPinned: next)
+        onFloatingPinnedChanged?(next)
+    }
+
+    @objc private func toggleGlobalShortcutEnabled(_ sender: NSMenuItem) {
+        settings.isGlobalShortcutEnabled.toggle()
+        onShortcutSettingsChanged?()
+    }
+
+    @objc private func selectShortcutPreset(_ sender: NSMenuItem) {
+        guard sender.tag >= 0, sender.tag < GlobalShortcut.presets.count else { return }
+        settings.globalShortcut = GlobalShortcut.presets[sender.tag]
+        onShortcutSettingsChanged?()
+    }
+
+    @objc private func customizeGlobalShortcut(_ sender: NSMenuItem) {
+        onRequestCustomizeShortcut?()
+    }
+
+    @objc private func resetGlobalShortcut(_ sender: NSMenuItem) {
+        settings.globalShortcut = .defaultShortcut
+        onShortcutSettingsChanged?()
+    }
+
+    @objc private func toggleColoredMenuBarIcon(_ sender: NSMenuItem) {
+        settings.useColoredMenuBarIcon.toggle()
+        onMenuBarIconStyleChanged?()
+    }
+
     @objc private func selectDisplayMode(_ sender: NSMenuItem) {
         guard let raw = sender.representedObject as? String,
               let mode = DisplayMode(rawValue: raw)
@@ -722,6 +955,7 @@ final class PopoverViewController: NSViewController {
 
         settings.displayMode = mode
         updatePreferredSize()
+        onPreferredSizeChanged?(preferredContentSize)
         refresh(keepSelection: true)
     }
 
@@ -732,6 +966,7 @@ final class PopoverViewController: NSViewController {
 
         settings.language = language
         applyLocalizedStrings()
+        onLanguageChanged?()
     }
 
     @objc private func checkForUpdates(_ sender: NSMenuItem) {
@@ -750,7 +985,7 @@ final class PopoverViewController: NSViewController {
     @objc private func openUpdateBanner(_ sender: Any?) {
         guard let release = availableUpdate else { return }
         NSWorkspace.shared.open(release.releaseURL)
-        onRequestClosePopover?()
+        onRequestCloseTray?(false)
     }
 
     @objc private func dismissUpdateBanner(_ sender: Any?) {
@@ -776,7 +1011,7 @@ final class PopoverViewController: NSViewController {
     @objc private func openActiveFolderInFinder(_ sender: Any?) {
         guard let folderURL = settings.selectedTab.directoryURL else { return }
         NSWorkspace.shared.open(folderURL)
-        onRequestClosePopover?()
+        onRequestCloseTray?(false)
     }
 
     @objc private func openFilesPrivacySettings(_ sender: Any?) {
@@ -817,9 +1052,9 @@ final class PopoverViewController: NSViewController {
         guard !targets.isEmpty else { return }
         closeQuickLookIfVisible()
         for item in targets {
-            NSWorkspace.shared.open(item.url)
+        NSWorkspace.shared.open(item.url)
         }
-        onRequestClosePopover?()
+        onRequestCloseTray?(false)
     }
 
     private func handleEscape() {
@@ -827,7 +1062,7 @@ final class PopoverViewController: NSViewController {
             QLPreviewPanel.shared().orderOut(nil)
             view.window?.makeFirstResponder(tableView)
         } else {
-            onRequestClosePopover?()
+            onRequestCloseTray?(true)
         }
     }
 
@@ -932,7 +1167,7 @@ final class PopoverViewController: NSViewController {
         guard !urls.isEmpty else { return }
         closeQuickLookIfVisible()
         NSWorkspace.shared.activateFileViewerSelecting(urls)
-        onRequestClosePopover?()
+        onRequestCloseTray?(false)
     }
 
     @objc private func contextCopy(_ sender: Any?) {

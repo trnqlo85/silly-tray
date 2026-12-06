@@ -1,6 +1,6 @@
 cask "silly-tray" do
-  version "1.1.0"
-  sha256 "3e79bf78c927217709e2f9f9180e6dff45aba289e0b89a34f9ab6c488e610afe"
+  version "1.2.0"
+  sha256 "04824724a6ba28bf6fe070ac0dff2800834ed264bb8d99c97b0abbc8fdc2f34e"
 
   url "https://github.com/trnqlo85/silly-tray/releases/download/v#{version}/SillyTray-#{version}.dmg"
   name "Silly Tray"

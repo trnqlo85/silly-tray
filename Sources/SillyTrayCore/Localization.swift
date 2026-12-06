@@ -1054,4 +1054,331 @@ public struct L10n: Sendable {
         case .korean: "확인"
         }
     }
+
+    // MARK: - Window Style, Shortcuts & Menu Bar (v1.2)
+
+    public var popOutTooltip: String {
+        switch language {
+        case .system, .english: "Pop Out to Floating Window"
+        case .spanish: "Separar en ventana flotante"
+        case .german: "Als schwebendes Fenster öffnen"
+        case .french: "Détacher en fenêtre flottante"
+        case .portuguese: "Separar para janela flutuante"
+        case .italian: "Apri in finestra mobile"
+        case .japanese: "フローティングウィンドウに切り離す"
+        case .chineseSimplified: "弹出为悬浮窗口"
+        case .korean: "플로팅 창으로 분리"
+        }
+    }
+
+    public var dockToMenuBarTooltip: String {
+        switch language {
+        case .system, .english: "Dock to Menu Bar"
+        case .spanish: "Acoplar a la barra de menús"
+        case .german: "An der Menüleiste andocken"
+        case .french: "Ancrer à la barre des menus"
+        case .portuguese: "Acoplar à barra de menus"
+        case .italian: "Ancora alla barra dei menu"
+        case .japanese: "メニューバーに戻す"
+        case .chineseSimplified: "停靠回菜单栏"
+        case .korean: "메뉴 막대에 도킹"
+        }
+    }
+
+    public var pinWindowTooltip: String {
+        switch language {
+        case .system, .english: "Keep Window Open (Pin)"
+        case .spanish: "Mantener ventana abierta (Fijar)"
+        case .german: "Fenster geöffnet halten (Anpinnen)"
+        case .french: "Garder la fenêtre ouverte (Épingler)"
+        case .portuguese: "Manter janela aberta (Fixar)"
+        case .italian: "Mantieni finestra aperta (Fissa)"
+        case .japanese: "ウィンドウを開いたままにする (固定)"
+        case .chineseSimplified: "保持窗口打开 (置顶固定)"
+        case .korean: "창 열어두기 (고정)"
+        }
+    }
+
+    public var unpinWindowTooltip: String {
+        switch language {
+        case .system, .english: "Unpin Window (Auto-Close on Click Away)"
+        case .spanish: "Desfijar ventana (cerrar al hacer clic fuera)"
+        case .german: "Fenster lösen (schließt beim Klick daneben)"
+        case .french: "Désépingler (fermer au clic extérieur)"
+        case .portuguese: "Desafixar janela (fechar ao clicar fora)"
+        case .italian: "Sblocca finestra (chiudi al clic esterno)"
+        case .japanese: "固定を解除 (外をクリックで閉じる)"
+        case .chineseSimplified: "取消固定 (点击外部自动关闭)"
+        case .korean: "고정 해제 (바깥 클릭 시 닫기)"
+        }
+    }
+
+    public var windowStyleMenuTitle: String {
+        switch language {
+        case .system, .english: "Window Style"
+        case .spanish: "Estilo de ventana"
+        case .german: "Fensterstil"
+        case .french: "Style de fenêtre"
+        case .portuguese: "Estilo da janela"
+        case .italian: "Stile finestra"
+        case .japanese: "ウィンドウ表示"
+        case .chineseSimplified: "窗口样式"
+        case .korean: "창 스타일"
+        }
+    }
+
+    public var windowStylePopover: String {
+        switch language {
+        case .system, .english: "Menu Bar Dropdown"
+        case .spanish: "Desplegable de barra de menús"
+        case .german: "Menüleisten-Popover"
+        case .french: "Menu déroulant de la barre"
+        case .portuguese: "Menu suspenso da barra"
+        case .italian: "Menu a discesa dalla barra"
+        case .japanese: "メニューバードロップダウン"
+        case .chineseSimplified: "菜单栏下拉窗口"
+        case .korean: "메뉴 막대 드롭다운"
+        }
+    }
+
+    public var windowStyleFloating: String {
+        switch language {
+        case .system, .english: "Floating Window"
+        case .spanish: "Ventana flotante"
+        case .german: "Schwebendes Fenster"
+        case .french: "Fenêtre flottante"
+        case .portuguese: "Janela flutuante"
+        case .italian: "Finestra mobile"
+        case .japanese: "フローティングウィンドウ"
+        case .chineseSimplified: "悬浮窗口"
+        case .korean: "플로팅 창"
+        }
+    }
+
+    public var pinFloatingWindow: String {
+        switch language {
+        case .system, .english: "Keep Floating Window Open"
+        case .spanish: "Mantener ventana flotante abierta"
+        case .german: "Schwebendes Fenster offen halten"
+        case .french: "Garder la fenêtre flottante ouverte"
+        case .portuguese: "Manter janela flutuante aberta"
+        case .italian: "Mantieni finestra mobile aperta"
+        case .japanese: "フローティングウィンドウを開いたままにする"
+        case .chineseSimplified: "保持悬浮窗口打开"
+        case .korean: "플로팅 창 열어두기"
+        }
+    }
+
+    public var keyboardShortcutMenuTitle: String {
+        switch language {
+        case .system, .english: "Keyboard Shortcut"
+        case .spanish: "Atajo de teclado"
+        case .german: "Tastaturkurzbefehl"
+        case .french: "Raccourci clavier"
+        case .portuguese: "Atalho de teclado"
+        case .italian: "Scorciatoia da tastiera"
+        case .japanese: "キーボードショートカット"
+        case .chineseSimplified: "键盘快捷键"
+        case .korean: "키보드 단축키"
+        }
+    }
+
+    public var enableGlobalShortcut: String {
+        switch language {
+        case .system, .english: "Enable Global Shortcut"
+        case .spanish: "Activar atajo global"
+        case .german: "Globaler Kurzbefehl aktiv"
+        case .french: "Activer le raccourci global"
+        case .portuguese: "Ativar atalho global"
+        case .italian: "Abilita scorciatoia globale"
+        case .japanese: "グローバルショートカットを有効にする"
+        case .chineseSimplified: "启用全局快捷键"
+        case .korean: "전역 단축키 사용"
+        }
+    }
+
+    public func shortcutPresetTitle(_ display: String, isDefault: Bool) -> String {
+        guard isDefault else { return display }
+        return switch language {
+        case .system, .english: "\(display) (Default)"
+        case .spanish: "\(display) (Predeterminado)"
+        case .german: "\(display) (Standard)"
+        case .french: "\(display) (Par défaut)"
+        case .portuguese: "\(display) (Predefinição)"
+        case .italian: "\(display) (Predefinita)"
+        case .japanese: "\(display) (デフォルト)"
+        case .chineseSimplified: "\(display) (默认)"
+        case .korean: "\(display) (기본값)"
+        }
+    }
+
+    public var customizeShortcutMenuItem: String {
+        switch language {
+        case .system, .english: "Customize Shortcut…"
+        case .spanish: "Personalizar atajo…"
+        case .german: "Kurzbefehl anpassen…"
+        case .french: "Personnaliser le raccourci…"
+        case .portuguese: "Personalizar atalho…"
+        case .italian: "Personalizza scorciatoia…"
+        case .japanese: "ショートカットをカスタマイズ…"
+        case .chineseSimplified: "自定义快捷键…"
+        case .korean: "단축키 사용자화…"
+        }
+    }
+
+    public var resetShortcutToDefault: String {
+        switch language {
+        case .system, .english: "Reset to Default"
+        case .spanish: "Restablecer predeterminado"
+        case .german: "Auf Standard zurücksetzen"
+        case .french: "Réinitialiser par défaut"
+        case .portuguese: "Repor predefinição"
+        case .italian: "Ripristina predefinita"
+        case .japanese: "デフォルトに戻す"
+        case .chineseSimplified: "恢复默认快捷键"
+        case .korean: "기본값으로 재설정"
+        }
+    }
+
+    public var shortcutRecorderTitle: String {
+        switch language {
+        case .system, .english: "Set Global Shortcut"
+        case .spanish: "Definir atajo global"
+        case .german: "Globalen Kurzbefehl festlegen"
+        case .french: "Définir le raccourci global"
+        case .portuguese: "Definir atalho global"
+        case .italian: "Imposta scorciatoia globale"
+        case .japanese: "グローバルショートカットを設定"
+        case .chineseSimplified: "设置全局快捷键"
+        case .korean: "전역 단축키 설정"
+        }
+    }
+
+    public var shortcutRecorderMessage: String {
+        switch language {
+        case .system, .english: "Press the key combination you want to use to open or hide Silly Tray."
+        case .spanish: "Pulsa la combinación de teclas para abrir u ocultar Silly Tray."
+        case .german: "Drücke die Tastenkombination, mit der Silly Tray geöffnet oder ausgeblendet werden soll."
+        case .french: "Appuyez sur la combinaison de touches pour ouvrir ou masquer Silly Tray."
+        case .portuguese: "Prima a combinação de teclas para abrir ou ocultar o Silly Tray."
+        case .italian: "Premi la combinazione di tasti per aprire o nascondere Silly Tray."
+        case .japanese: "Silly Tray を表示または非表示にするキーの組み合わせを押してください。"
+        case .chineseSimplified: "按下要用于打开或隐藏 Silly Tray 的组合键。"
+        case .korean: "Silly Tray를 열거나 숨길 때 사용할 키 조합을 누르세요."
+        }
+    }
+
+    public var shortcutRecorderPlaceholder: String {
+        switch language {
+        case .system, .english: "Press keys…"
+        case .spanish: "Pulsa las teclas…"
+        case .german: "Tasten drücken…"
+        case .french: "Appuyez sur des touches…"
+        case .portuguese: "Prima as teclas…"
+        case .italian: "Premi i tasti…"
+        case .japanese: "キーを入力…"
+        case .chineseSimplified: "请按下快捷键…"
+        case .korean: "키를 누르세요…"
+        }
+    }
+
+    public var shortcutRecorderRequirementHint: String {
+        switch language {
+        case .system, .english: "Include ⌘, ⌥, or ⌃ plus a key."
+        case .spanish: "Incluye ⌘, ⌥ o ⌃ junto con una tecla."
+        case .german: "Kombiniere ⌘, ⌥ oder ⌃ mit einer Taste."
+        case .french: "Incluez ⌘, ⌥ ou ⌃ avec une touche."
+        case .portuguese: "Inclua ⌘, ⌥ ou ⌃ com uma tecla."
+        case .italian: "Includi ⌘, ⌥ o ⌃ con un tasto."
+        case .japanese: "⌘、⌥、または ⌃ とキーを組み合わせてください。"
+        case .chineseSimplified: "请包含 ⌘、⌥ 或 ⌃ 与一个按键。"
+        case .korean: "⌘, ⌥ 또는 ⌃와 다른 키를 함께 누르세요."
+        }
+    }
+
+    public var saveButton: String {
+        switch language {
+        case .system, .english: "Save"
+        case .spanish: "Guardar"
+        case .german: "Sichern"
+        case .french: "Enregistrer"
+        case .portuguese: "Guardar"
+        case .italian: "Salva"
+        case .japanese: "保存"
+        case .chineseSimplified: "保存"
+        case .korean: "저장"
+        }
+    }
+
+    public var cancelButton: String {
+        switch language {
+        case .system, .english: "Cancel"
+        case .spanish: "Cancelar"
+        case .german: "Abbrechen"
+        case .french: "Annuler"
+        case .portuguese: "Cancelar"
+        case .italian: "Annulla"
+        case .japanese: "キャンセル"
+        case .chineseSimplified: "取消"
+        case .korean: "취소"
+        }
+    }
+
+    public var shortcutUnavailableTitle: String {
+        switch language {
+        case .system, .english: "Shortcut Already in Use"
+        case .spanish: "Atajo ya en uso"
+        case .german: "Kurzbefehl bereits belegt"
+        case .french: "Raccourci déjà utilisé"
+        case .portuguese: "Atalho já em utilização"
+        case .italian: "Scorciatoia già in uso"
+        case .japanese: "ショートカットはすでに使用中です"
+        case .chineseSimplified: "快捷键已被占用"
+        case .korean: "단축키가 이미 사용 중입니다"
+        }
+    }
+
+    public func shortcutUnavailableMessage(_ shortcut: String) -> String {
+        switch language {
+        case .system, .english:
+            "macOS or another app is already using \(shortcut). Please choose a different shortcut."
+        case .spanish:
+            "macOS u otra app ya está usando \(shortcut). Elige otro atajo diferente."
+        case .german:
+            "macOS oder eine andere App verwendet bereits \(shortcut). Bitte wähle einen anderen Kurzbefehl."
+        case .french:
+            "macOS ou une autre app utilise déjà \(shortcut). Veuillez choisir un autre raccourci."
+        case .portuguese:
+            "O macOS ou outra app já está a usar \(shortcut). Escolha um atalho diferente."
+        case .italian:
+            "macOS o un'altra app sta già usando \(shortcut). Scegli una scorciatoia diversa."
+        case .japanese:
+            "macOS または他のアプリがすでに \(shortcut) を使用しています。別のショートカットを選択してください。"
+        case .chineseSimplified:
+            "macOS 或其他应用正在使用 \(shortcut)。请选择其他快捷键。"
+        case .korean:
+            "macOS 또는 다른 앱에서 이미 \(shortcut)을(를) 사용 중입니다. 다른 단축키를 선택해 주세요."
+        }
+    }
+
+    public var coloredMenuBarIcon: String {
+        switch language {
+        case .system, .english: "Colored Menu Bar Icon"
+        case .spanish: "Icono de barra en color"
+        case .german: "Farbiges Menüleisten-Symbol"
+        case .french: "Icône de barre en couleur"
+        case .portuguese: "Ícone colorido na barra de menus"
+        case .italian: "Icona barra dei menu a colori"
+        case .japanese: "カラーメニューバーアイコン"
+        case .chineseSimplified: "彩色菜单栏图标"
+        case .korean: "컬러 메뉴 막대 아이콘"
+        }
+    }
+
+    public func statusItemTooltip(shortcut: String?) -> String {
+        if let shortcut, !shortcut.isEmpty {
+            return "Silly Tray (\(shortcut))"
+        }
+        return "Silly Tray"
+    }
 }

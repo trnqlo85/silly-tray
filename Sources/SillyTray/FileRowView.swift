@@ -11,6 +11,8 @@ final class FileRowView: NSTableCellView {
 
     var representedURL: URL?
 
+    override var mouseDownCanMoveWindow: Bool { false }
+
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
         setupUI()

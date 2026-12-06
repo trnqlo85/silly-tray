@@ -33,7 +33,7 @@ CONTENTS_DIR="$APP_DIR/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
 
-rm -rf "$ROOT_DIR/build/DesktopnDownloadBar.app" "$APP_DIR"
+rm -rf "$APP_DIR"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 
 if [[ "$UNIVERSAL" == "true" ]]; then

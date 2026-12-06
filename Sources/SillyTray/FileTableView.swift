@@ -11,6 +11,7 @@ final class FileTableView: NSTableView {
     var onContextMenuForRow: ((Int) -> NSMenu?)?
 
     override var acceptsFirstResponder: Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
 
     override func keyDown(with event: NSEvent) {
         let modifiers = event.modifierFlags.intersection([.command, .shift, .option, .control])
@@ -72,4 +73,8 @@ final class FileTableView: NSTableView {
 
         return onContextMenuForRow?(clickedRow)
     }
+}
+
+final class NonDraggableScrollView: NSScrollView {
+    override var mouseDownCanMoveWindow: Bool { false }
 }

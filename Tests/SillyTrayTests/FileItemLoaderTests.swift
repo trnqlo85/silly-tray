@@ -280,4 +280,220 @@ struct FileItemLoaderTests {
             try await http500Checker.checkForUpdate(currentVersion: "1.1.0")
         }
     }
+
+    @Test("AppSettings persists v1.2 window, shortcut, and icon preferences")
+    @MainActor
+    func settingsPersistsV12Prefs() {
+        let suiteName = "com.trnqlo85.SillyTray.tests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+
+        let settings = AppSettings(defaults: defaults)
+        #expect(settings.windowMode == .popover)
+        #expect(settings.floatingOrigin == nil)
+        #expect(settings.isFloatingPinned == false)
+        #expect(settings.isGlobalShortcutEnabled == true)
+        #expect(settings.globalShortcut == .defaultShortcut)
+        #expect(settings.useColoredMenuBarIcon == false)
+
+        let customOrigin = CGPoint(x: 320, y: 480)
+        let customShortcut = GlobalShortcut(
+            keyCode: 17,
+            carbonModifiers: GlobalShortcut.controlModifier | GlobalShortcut.optionModifier
+        )
+        settings.windowMode = .floating
+        settings.floatingOrigin = customOrigin
+        settings.isFloatingPinned = true
+        settings.isGlobalShortcutEnabled = false
+        settings.globalShortcut = customShortcut
+        settings.useColoredMenuBarIcon = true
+
+        let reloaded = AppSettings(defaults: defaults)
+        #expect(reloaded.windowMode == .floating)
+        #expect(reloaded.floatingOrigin == customOrigin)
+        #expect(reloaded.isFloatingPinned == true)
+        #expect(reloaded.isGlobalShortcutEnabled == false)
+        #expect(reloaded.globalShortcut == customShortcut)
+        #expect(reloaded.useColoredMenuBarIcon == true)
+
+        reloaded.floatingOrigin = nil
+        let cleared = AppSettings(defaults: defaults)
+        #expect(cleared.floatingOrigin == nil)
+    }
+
+    @Test("FloatingWindowPositioner clamps and recovers off-screen coordinates")
+    func floatingWindowPositioner() {
+        let mainScreen = CGRect(x: 0, y: 0, width: 1440, height: 875)
+        let secondaryScreen = CGRect(x: 1440, y: 0, width: 1920, height: 1055)
+        let panelSize = CGSize(width: 412, height: 480)
+
+        // Default top-right placement when no origin is saved
+        let defaultOrigin = FloatingWindowPositioner.resolvedOrigin(
+            savedOrigin: nil,
+            panelSize: panelSize,
+            visibleFrames: [mainScreen]
+        )
+        #expect(defaultOrigin == CGPoint(x: 1440 - 412 - 16, y: 875 - 480 - 16))
+
+        // Preserves valid in-bounds origin
+        let validOrigin = CGPoint(x: 200, y: 220)
+        #expect(
+            FloatingWindowPositioner.resolvedOrigin(
+                savedOrigin: validOrigin,
+                panelSize: panelSize,
+                visibleFrames: [mainScreen]
+            ) == validOrigin
+        )
+
+        // Clamps partially off-screen origin back into screen bounds
+        let clampedOrigin = FloatingWindowPositioner.resolvedOrigin(
+            savedOrigin: CGPoint(x: 1300, y: -50),
+            panelSize: panelSize,
+            visibleFrames: [mainScreen]
+        )
+        #expect(clampedOrigin == CGPoint(x: 1440 - 412, y: 0))
+
+        // Keeps window on secondary monitor when connected
+        let secondaryOrigin = CGPoint(x: 1800, y: 300)
+        #expect(
+            FloatingWindowPositioner.resolvedOrigin(
+                savedOrigin: secondaryOrigin,
+                panelSize: panelSize,
+                visibleFrames: [mainScreen, secondaryScreen]
+            ) == secondaryOrigin
+        )
+
+        // Recovers onto nearest active screen when external monitor is unplugged
+        let recoveredOrigin = FloatingWindowPositioner.resolvedOrigin(
+            savedOrigin: secondaryOrigin,
+            panelSize: panelSize,
+            visibleFrames: [mainScreen]
+        )
+        #expect(recoveredOrigin == CGPoint(x: 1440 - 412, y: 300))
+    }
+
+    @Test("StatusItemVisibility detects hidden, offscreen, and notch-occluded icons")
+    func statusItemVisibility() {
+        let screen = CGRect(x: 0, y: 0, width: 1512, height: 982)
+        let auxLeft = CGRect(x: 0, y: 944, width: 650, height: 38)
+        let auxRight = CGRect(x: 862, y: 944, width: 650, height: 38)
+
+        #expect(
+            StatusItemVisibility.isVisible(
+                buttonFrameOnScreen: CGRect(x: 1200, y: 948, width: 26, height: 24),
+                isWindowVisible: true,
+                isOccluded: false,
+                screenFrame: screen,
+                auxiliaryTopLeftArea: auxLeft,
+                auxiliaryTopRightArea: auxRight
+            ) == true
+        )
+
+        #expect(
+            StatusItemVisibility.isVisible(
+                buttonFrameOnScreen: CGRect(x: 1200, y: 948, width: 26, height: 24),
+                isWindowVisible: true,
+                isOccluded: true,
+                screenFrame: screen,
+                auxiliaryTopLeftArea: auxLeft,
+                auxiliaryTopRightArea: auxRight
+            ) == false
+        )
+
+        #expect(
+            StatusItemVisibility.isVisible(
+                buttonFrameOnScreen: CGRect(x: -40, y: 948, width: 26, height: 24),
+                isWindowVisible: true,
+                isOccluded: false,
+                screenFrame: screen,
+                auxiliaryTopLeftArea: auxLeft,
+                auxiliaryTopRightArea: auxRight
+            ) == false
+        )
+
+        // Pushed left into the MacBook notch / left menu area
+        #expect(
+            StatusItemVisibility.isVisible(
+                buttonFrameOnScreen: CGRect(x: 780, y: 948, width: 26, height: 24),
+                isWindowVisible: true,
+                isOccluded: false,
+                screenFrame: screen,
+                auxiliaryTopLeftArea: auxLeft,
+                auxiliaryTopRightArea: auxRight
+            ) == false
+        )
+    }
+
+    @Test("GlobalShortcut validates modifiers, rejects invalid keys, and formats labels")
+    func globalShortcutValidationAndFormatting() {
+        #expect(GlobalShortcut.defaultShortcut.isValid)
+        #expect(GlobalShortcut.defaultShortcut.displayString == "⌥⇧D")
+
+        let cmdShiftK = GlobalShortcut(
+            keyCode: 40,
+            carbonModifiers: GlobalShortcut.commandModifier | GlobalShortcut.shiftModifier
+        )
+        #expect(cmdShiftK.isValid)
+        #expect(cmdShiftK.displayString == "⇧⌘K")
+
+        let shiftOnlyD = GlobalShortcut(keyCode: 2, carbonModifiers: GlobalShortcut.shiftModifier)
+        #expect(!shiftOnlyD.isValid)
+
+        let noModD = GlobalShortcut(keyCode: 2, carbonModifiers: 0)
+        #expect(!noModD.isValid)
+
+        let escapeCombo = GlobalShortcut(keyCode: 53, carbonModifiers: GlobalShortcut.commandModifier)
+        #expect(!escapeCombo.isValid)
+    }
+
+    @Test("FreshFileTracker detects newly added files once and ignores deletions")
+    func freshFileTrackerBehavior() {
+        let fileA = URL(fileURLWithPath: "/tmp/a.pdf")
+        let fileB = URL(fileURLWithPath: "/tmp/b.png")
+        let fileC = URL(fileURLWithPath: "/tmp/c.zip")
+
+        var tracker = FreshFileTracker(initialURLs: [fileA, fileB])
+        #expect(tracker.detectAddedFiles(currentURLs: [fileA, fileB]).isEmpty)
+        #expect(tracker.detectAddedFiles(currentURLs: [fileA]).isEmpty)
+        #expect(tracker.detectAddedFiles(currentURLs: [fileA, fileC]) == [fileC])
+        #expect(tracker.detectAddedFiles(currentURLs: [fileA, fileC]).isEmpty)
+    }
+
+    @Test("L10n v1.2 strings are populated across all 9 languages without AI dashes")
+    func localizationV12Completeness() {
+        for lang in AppLanguage.supportedLanguages {
+            let l10n = L10n(language: lang)
+            let strings = [
+                l10n.popOutTooltip,
+                l10n.dockToMenuBarTooltip,
+                l10n.pinWindowTooltip,
+                l10n.unpinWindowTooltip,
+                l10n.windowStyleMenuTitle,
+                l10n.windowStylePopover,
+                l10n.windowStyleFloating,
+                l10n.pinFloatingWindow,
+                l10n.keyboardShortcutMenuTitle,
+                l10n.enableGlobalShortcut,
+                l10n.shortcutPresetTitle("⌥⇧D", isDefault: true),
+                l10n.customizeShortcutMenuItem,
+                l10n.resetShortcutToDefault,
+                l10n.shortcutRecorderTitle,
+                l10n.shortcutRecorderMessage,
+                l10n.shortcutRecorderPlaceholder,
+                l10n.shortcutRecorderRequirementHint,
+                l10n.saveButton,
+                l10n.cancelButton,
+                l10n.shortcutUnavailableTitle,
+                l10n.shortcutUnavailableMessage("⌥⇧D"),
+                l10n.coloredMenuBarIcon,
+                l10n.statusItemTooltip(shortcut: "⌥⇧D")
+            ]
+
+            for text in strings {
+                #expect(!text.isEmpty)
+                #expect(!text.contains("—"))
+                #expect(!text.contains("–"))
+            }
+        }
+    }
 }
