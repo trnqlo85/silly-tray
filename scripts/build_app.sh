@@ -7,6 +7,7 @@ cd "$ROOT_DIR"
 VERSION="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$ROOT_DIR/Resources/Info.plist")"
 CONFIG="release"
 MAKE_DMG="false"
+UNIVERSAL="true"
 
 for arg in "$@"; do
   case "$arg" in
@@ -16,6 +17,9 @@ for arg in "$@"; do
     --dmg)
       MAKE_DMG="true"
       ;;
+    --host-only)
+      UNIVERSAL="false"
+      ;;
     *)
       echo "Unknown option: $arg" >&2
       exit 1
@@ -23,10 +27,6 @@ for arg in "$@"; do
   esac
 done
 
-echo "Building Silly Tray ($CONFIG)..."
-swift build -c "$CONFIG"
-
-BIN_PATH="$(swift build -c "$CONFIG" --show-bin-path)/SillyTray"
 APP_NAME="Silly Tray.app"
 APP_DIR="$ROOT_DIR/build/$APP_NAME"
 CONTENTS_DIR="$APP_DIR/Contents"
@@ -36,8 +36,22 @@ RESOURCES_DIR="$CONTENTS_DIR/Resources"
 rm -rf "$ROOT_DIR/build/DesktopnDownloadBar.app" "$APP_DIR"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 
-cp "$BIN_PATH" "$MACOS_DIR/SillyTray"
+if [[ "$UNIVERSAL" == "true" ]]; then
+  echo "Building Silly Tray ($CONFIG, universal: arm64 + x86_64)..."
+  swift build -c "$CONFIG" --triple arm64-apple-macosx
+  swift build -c "$CONFIG" --triple x86_64-apple-macosx
+  ARM_BIN="$(swift build -c "$CONFIG" --triple arm64-apple-macosx --show-bin-path)/SillyTray"
+  X86_BIN="$(swift build -c "$CONFIG" --triple x86_64-apple-macosx --show-bin-path)/SillyTray"
+  lipo -create "$ARM_BIN" "$X86_BIN" -output "$MACOS_DIR/SillyTray"
+else
+  echo "Building Silly Tray ($CONFIG, host architecture)..."
+  swift build -c "$CONFIG"
+  BIN_PATH="$(swift build -c "$CONFIG" --show-bin-path)/SillyTray"
+  cp "$BIN_PATH" "$MACOS_DIR/SillyTray"
+fi
+
 chmod +x "$MACOS_DIR/SillyTray"
+lipo -info "$MACOS_DIR/SillyTray"
 cp "$ROOT_DIR/Resources/Info.plist" "$CONTENTS_DIR/Info.plist"
 cp "$ROOT_DIR/Resources/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
 

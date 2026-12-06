@@ -9,6 +9,10 @@
 </p>
 
 <p align="center">
+  <sub>Requires macOS 13 (Ventura) or newer · Universal Binary (Apple Silicon &amp; Intel)</sub>
+</p>
+
+<p align="center">
   <img src="assets/demo.gif" width="720" alt="Silly Tray demo showing menu bar open, tab switching, Quick Look preview, and drag and drop" />
 </p>
 
@@ -60,6 +64,8 @@ Stop opening Finder just to hunt down the PDF you downloaded or the screenshot y
 
 ## Install
 
+> **Requirements:** macOS 13 (Ventura) or newer · Universal Binary (Apple Silicon & Intel).
+
 ### Option 1: Homebrew (Recommended)
 
 ```bash
@@ -77,7 +83,7 @@ brew install --cask --no-quarantine trnqlo85/silly-tray/silly-tray
 
 #### First Launch: Unblocking on macOS Sequoia+
 
-Because Silly Tray is open-source and ad-hoc signed rather than notarized with a paid Apple Developer ID, macOS will show **"Apple could not verify 'Silly Tray' is free of malware"** the first time you open a DMG download (note: **Homebrew `--no-quarantine`** skips this dialog entirely).
+Because Silly Tray is open-source and ad-hoc signed rather than notarized with a paid Apple Developer ID, macOS will show **"Apple could not verify 'Silly Tray' is free of malware"** the first time you open a DMG download (note: **Homebrew `--no-quarantine`** skips this dialog entirely, and on **macOS 13 Ventura – 14 Sonoma**, **Right-click → Open** still works directly).
 
 <p align="center">
   <img src="assets/gatekeeper-not-opened.jpg" width="280" alt="macOS Gatekeeper dialog showing Silly Tray Not Opened with Done button" />
@@ -111,7 +117,7 @@ cd silly-tray
 open "build/Silly Tray.app"
 ```
 
-Pass `--dmg` to also package `dist/SillyTray-1.1.0.dmg` and its `.sha256` checksum.
+Pass `--dmg` to also package `dist/SillyTray-1.1.0.dmg` and its `.sha256` checksum. By default `./scripts/build_app.sh` builds a Universal Binary (`arm64` + `x86_64`); pass `--host-only` for a faster single-architecture local build.
 
 ---
 
