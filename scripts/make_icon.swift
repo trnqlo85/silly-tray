@@ -45,7 +45,8 @@ func pixelAt(_ x: Int, _ y: Int) -> (Int, Int, Int) {
 func isForeground(_ x: Int, _ y: Int) -> Bool {
     let (r, g, b) = pixelAt(x, y)
     let chroma = max(r, max(g, b)) - min(r, min(g, b))
-    return chroma > 35
+    let luma = (r + g + b) / 3
+    return chroma > 35 || luma < 215
 }
 
 // Scan along central axes to locate exact squircle edges (ignoring neutral gray drop shadow)
@@ -61,8 +62,8 @@ for y in 0..<midY where isForeground(midX, y) { minY = y; break }
 var maxY = height - 1
 for y in stride(from: height - 1, through: midY, by: -1) where isForeground(midX, y) { maxY = y; break }
 
-// Keep a clean square crop inset by 3px to eliminate any edge anti-alias fringe
-let inset = 3
+// Keep a clean square crop inset by 1px to eliminate any edge anti-alias fringe
+let inset = 1
 let rawW = maxX - minX - inset * 2
 let rawH = maxY - minY - inset * 2
 let side = max(100, min(rawW, rawH))
